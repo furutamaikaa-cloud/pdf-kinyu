@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDFかんたん記入</title>
+<meta name="claude:search" content="PDFの書類に文字、チェックマーク、丸、バツ、朱肉のかすれまで再現した丸印・小判・角印・日付印の印鑑、画像、白塗りを書き込むブラウザツール。枠やチェック欄、文字をクリックすると、その枠に合わせて大きさと位置を自動で合わせて配置する。点線や薄い色の枠にも対応し、合わせる先をマウスを乗せた時点で表示する。読み取れない枠はドラッグで範囲指定できる。ドラッグ、矢印キー、mm単位の数値入力で微調整し、記入済みPDFとして保存でき、操作の履歴と最近の書類から続きを再開できる。PDF記入、PDF編集、電子印鑑、書類入力ツールとも呼ばれる。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=Noto+Serif+JP:wght@400;700;900&family=Yuji+Boku&family=Yuji+Syuku&family=Shippori+Mincho+B1:wght@800&family=Zen+Kaku+Gothic+New:wght@900&family=Schibsted+Grotesk:wght@500;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0d0d0d,#eef6f1);--mut:light-dark(#555,#9fb5a9);--g:#00a86b;--gd:light-dark(#007a4e,#33c48d);--pk:light-dark(#ffd6e0,#4a2430);--desk:light-dark(#e9efe9,#0b2219);--line:light-dark(#d4ddd6,#1d3a2e);--panel:light-dark(#fff,#081d14)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk","Noto Sans JP",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+header{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--g);color:#fff;flex-wrap:wrap}
+header h1{margin:0;font:800 22px/1.05 "Schibsted Grotesk","Noto Sans JP",sans-serif;flex:1;white-space:nowrap}
+header h1 small{font:500 13px/1 "Noto Sans JP",sans-serif;opacity:.9;margin-left:8px}
+.hb{min-height:44px;padding:0 16px;border-radius:8px;border:2px solid #fff;background:transparent;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.hb.pri{background:#fff;color:#00593a}
+.hb:disabled{opacity:.5;cursor:default}
+#bar{display:flex;gap:4px;padding:6px 10px;background:var(--pk);align-items:center;overflow-x:auto;flex:none}
+.tb{flex:none;min-width:52px;min-height:48px;padding:2px 8px;border:2px solid transparent;border-radius:8px;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;line-height:1.2;color:var(--ink)}
+.tb svg{width:22px;height:22px}
+.tb[aria-pressed=true]{background:var(--bg);border-color:var(--ink)}
+.sep{flex:none;width:1px;height:32px;background:light-dark(#0002,#fff3);margin:0 4px}
+.tg{flex:none;display:flex;align-items:center;gap:6px;font-size:13px;padding:0 8px;min-height:44px;cursor:pointer;white-space:nowrap}
+.tg input{width:18px;height:18px;accent-color:var(--g)}
+#zl{flex:none;width:48px;text-align:center;font-size:13px}
+main{flex:1;display:flex;min-height:0}
+#view{flex:1;overflow:auto;background:var(--desk);position:relative;touch-action:pan-x pan-y}
+#pages{display:flex;flex-direction:column;align-items:center;gap:18px;padding:18px 16px 80px;width:max-content;min-width:100%}
+.pg{position:relative;background:#fff;box-shadow:0 1px 4px #0003}
+.pg canvas.bg{display:block;width:100%;height:100%}
+.ov{position:absolute;inset:0}
+.ov.place{cursor:crosshair}
+.pn{position:absolute;left:0;top:-17px;font-size:12px;color:var(--mut)}
+.it{position:absolute;cursor:move;touch-action:none}
+.it.seal{mix-blend-mode:multiply}
+.it canvas{display:block;width:100%;height:100%;pointer-events:none}
+.it.sel{outline:2px dashed var(--g);outline-offset:2px}
+.h{position:absolute;right:-9px;bottom:-9px;width:16px;height:16px;background:var(--g);border:2px solid #fff;border-radius:50%;cursor:nwse-resize;display:none}
+.h::before{content:"";position:absolute;inset:-12px}
+.it.sel .h{display:block}
+.gd{position:absolute;background:#ff2d7a;pointer-events:none;z-index:5}
+.pv{position:absolute;border:2px dashed var(--g);background:#00a86b14;pointer-events:none;border-radius:2px;z-index:4}
+.pv.ln{border-width:0 0 3px;background:none}.pv.gl{border-radius:50%}
+.pv.band{border-color:#ff2d7a;background:#ff2d7a14}
+.fit{position:absolute;border:2px solid var(--g);background:#00a86b22;pointer-events:none;border-radius:2px;animation:fo .7s forwards}
+@keyframes fo{to{opacity:0}}
+@media(prefers-reduced-motion:reduce){.fit{animation:none;opacity:0}}
+textarea.ed{position:absolute;z-index:6;border:1px dashed var(--g);background:#fffffff0;padding:0;margin:0;resize:none;overflow:hidden;white-space:pre;outline:none;color:#111}
+aside{width:280px;flex:none;border-left:1px solid var(--line);background:var(--panel);overflow-y:auto;padding:14px 16px 30px}
+aside h2{font:800 18px/1.2 "Schibsted Grotesk","Noto Sans JP",sans-serif;margin:0 0 10px}
+aside p{margin:0 0 10px;font-size:14px;color:var(--mut)}
+.f{display:grid;gap:4px;margin-bottom:12px;font-size:13px}
+.f input,.f select,.f textarea{min-height:40px;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);width:100%}
+.f textarea{min-height:64px;resize:vertical}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sw{display:flex;gap:6px;flex-wrap:wrap}
+.sw button{width:40px;height:40px;border-radius:50%;border:3px solid var(--line)}
+.sw button[aria-pressed=true]{border-color:var(--ink)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button,.ab{min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:14px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.f input[type=range]{min-height:32px;padding:0;border:0;accent-color:var(--g)}
+.ab.del{border-color:#d21f1f;color:#d21f1f}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+#hint{position:fixed;display:none;width:max-content;left:50%;transform:translateX(-50%);top:120px;background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:14px;max-width:calc(100% - 24px);text-align:center;pointer-events:none;z-index:9;font-size:13px}
+#drop{position:fixed;inset:0;background:#00a86bcc;color:#fff;display:none;align-items:center;justify-content:center;font:800 28px/1.2 "Noto Sans JP",sans-serif;z-index:20}
+#drop.on{display:flex}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#0d0d0d;color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;z-index:30;display:none;max-width:90%}
+.hb.ic{padding:0 12px}
+#home{position:absolute;inset:0;background:var(--desk);padding:32px 20px 60px;overflow:auto}
+#home>*{max-width:760px;margin-inline:auto}
+#home h2{font:800 clamp(26px,4vw,40px)/1.1 "Schibsted Grotesk","Noto Sans JP",sans-serif;margin-top:0;margin-bottom:10px}
+#home h3{font:800 18px/1.2 "Noto Sans JP",sans-serif;margin:32px auto 10px}
+#home p{color:var(--mut)}
+.ab.big{min-height:52px;padding:0 22px;font-size:16px;font-weight:700;display:inline-flex;align-items:center;cursor:pointer}
+.ab.pri{background:var(--g);border-color:var(--g);color:#fff}
+.rc{display:grid;gap:8px}
+.rd{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.rd img,.rd .th{width:56px;height:72px;object-fit:cover;border:1px solid var(--line);background:#fff;border-radius:3px}
+.rd b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd small{color:var(--mut);font-size:13px}
+.rd .acts{margin:0;flex-wrap:nowrap}
+.empty{color:var(--mut);font-size:14px;padding:12px 0}
+#hp{position:fixed;top:0;right:0;bottom:0;width:min(380px,100%);background:var(--panel);border-left:1px solid var(--line);box-shadow:-6px 0 24px #0003;z-index:15;display:flex;flex-direction:column}
+#hp[hidden]{display:none}
+.hph{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--g);color:#fff}
+.hph h2{margin:0;font:800 20px/1.1 "Noto Sans JP",sans-serif}
+.hph .ab{background:#fff;color:#00593a;border:0}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;min-height:46px;border:0;background:none;border-bottom:3px solid transparent;font-size:14px;font-weight:700;color:var(--mut)}
+.tabs button[aria-selected=true]{border-color:var(--g);color:var(--ink)}
+#hpBody{flex:1;overflow:auto;padding:12px 16px 30px}
+.op{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:8px;width:100%;text-align:left;min-height:42px;padding:6px 10px;border:0;border-left:3px solid var(--line);background:none;font-size:14px;align-items:center}
+.op:hover{background:light-dark(#00a86b14,#00a86b22)}
+.op small{color:var(--mut);font-size:12px}
+.op.cur{border-left-color:var(--g);background:light-dark(#00a86b1f,#00a86b33);font-weight:700}
+.op.fut{opacity:.5}
+.op.fut span::after{content:"（取り消し済み）";font-size:12px}
+.set{margin-top:20px;border-top:1px solid var(--line);padding-top:12px;font-size:14px}
+.set label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+.set input{width:20px;height:20px;accent-color:var(--g);flex:none;margin-top:2px}
+dialog{border:0;border-radius:14px;padding:22px;max-width:min(440px,92vw);background:var(--panel);color:var(--ink);box-shadow:0 10px 40px #0005}
+dialog::backdrop{background:#0006}
+dialog h2{margin:0 0 8px;font:800 20px/1.3 "Noto Sans JP",sans-serif}
+dialog p{margin:0 0 16px;color:var(--mut);font-size:14px}
+dialog .acts{flex-direction:column}
+dialog .acts .ab{width:100%;min-height:46px;font-weight:700}
+#load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:15px}
+.kb{font-size:12px;color:var(--mut);line-height:1.7;margin-top:16px;border-top:1px solid var(--line);padding-top:10px}
+.kb b{font-weight:700;color:var(--ink)}
+@media(max-width:760px){
+ main{flex-direction:column}
+ aside{width:auto;border-left:0;border-top:1px solid var(--line);max-height:38vh;padding:10px 14px 20px}
+ header h1 small{display:none}
+ header h1{font-size:18px;white-space:normal}
+ .hb{padding:0 10px;font-size:14px}
+ header h1{display:none}
+ header{justify-content:flex-end}
+ #homeBtn{margin-right:auto}
+ header{padding:6px 10px}
+ .kb{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+ <button class="hb" id="homeBtn" title="ホーム（記入の消去・書類の切り替え）">ホーム</button>
+ <h1>PDFかんたん記入<small>枠をクリックすると位置とサイズを自動で合わせます</small></h1>
+ <button class="hb" id="histBtn" title="操作の履歴と最近の書類">履歴</button>
+ <label class="hb" for="fileIn" tabindex="0" id="openL">PDFを開く</label>
+ <input type="file" id="fileIn" accept="application/pdf,.pdf" hidden>
+ <button class="hb pri" id="dlBtn" disabled>保存（PDF）</button>
+</header>
+<div id="bar" role="toolbar" aria-label="ツール"></div>
+<main>
+ <div id="view"><div id="hint"></div><div id="load">準備しています…</div><div id="pages"></div>
+ <section id="home" hidden>
+  <h2>書類を選んでください</h2>
+  <p>PDFをこの画面にドロップするか、ボタンから開きます。ファイルはこの端末の中だけで処理されます。</p>
+  <div class="acts"><label class="ab big pri" for="fileIn">PDFを開く</label><button class="ab big" id="sampleBtn">サンプルで試す</button></div>
+  <h3>最近の書類</h3><div id="homeRecent"></div>
+ </section></div>
+ <aside id="props" aria-live="polite"></aside>
+</main>
+<div id="drop">PDFをここにドロップ</div>
+<div id="hp" hidden><div class="hph"><h2>履歴</h2><button class="ab" id="hpX" aria-label="閉じる">閉じる</button></div>
+ <div class="tabs" role="tablist"><button role="tab" data-tab="ops" aria-selected="true">この書類の操作</button><button role="tab" data-tab="docs" aria-selected="false">最近の書類</button></div>
+ <div id="hpBody"></div></div>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<input type="file" id="imgIn" accept="image/png,image/jpeg,image/webp" hidden>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const MM=72/25.4;
+const AS=1.5; // analysis scale (px per pt)
+const view=$('#view'),pagesEl=$('#pages'),props=$('#props'),hintEl=$('#hint');
+const ICON={
+ select:'<path d="M5 3l14 8-6 1.5L10 19z" fill="currentColor"/>',
+ text:'<path d="M5 5h14M12 5v14M9 19h6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
+ check:'<path d="M4 13l5 5L20 6" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+ circle:'<ellipse cx="12" cy="12" rx="9" ry="7.5" stroke="currentColor" stroke-width="2.4" fill="none"/>',
+ cross:'<path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
+ stamp:'<circle cx="12" cy="12" r="9.5" stroke="#d1392b" stroke-width="2.2" fill="none"/><path d="M8.5 6.5v4.5h7V6.5M12 6v5M8 14h8v4H8zM12 14v4" stroke="#d1392b" stroke-width="1.7" fill="none"/>',
+ image:'<rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M5 17l5-5 4 4 2-2 3 3" stroke="currentColor" stroke-width="2" fill="none"/>',
+ white:'<rect x="4" y="6" width="16" height="12" fill="#fff" stroke="currentColor" stroke-width="2"/>'
+};
+const TOOLS=[['select','選択','V'],['text','文字','T'],['check','チェック','C'],['circle','まる','O'],['cross','バツ','X'],['stamp','印鑑','S'],['image','画像','I'],['white','白塗り','W']];
+const HINT={
+ select:'項目をドラッグで移動、右下の点でサイズ変更。矢印キーで微調整できます',
+ text:'記入したい枠や下線の上をクリック → 高さに合わせた文字サイズで入力できます。枠が読めないときはドラッグで範囲指定',
+ check:'チェック欄（□）をクリック → 枠の中央に合わせます。読めないときはドラッグで範囲指定',
+ circle:'丸で囲みたい文字をクリック → 文字の大きさに合わせて囲みます',
+ cross:'バツを付けたい欄をクリック → 枠に合わせます',
+ stamp:'押印欄をクリック → 欄の中央に印鑑を置きます',
+ image:'画像を選んだあと、置きたい場所をクリック',
+ white:'消したい部分をドラッグして白く塗ります（枠をクリックすると枠ごと）'
+};
+const COLORS=[['#111111','黒'],['#1a3fb0','青'],['#d21f1f','赤']];
+const FONTS=[['Noto Sans JP','ゴシック'],['Noto Serif JP','明朝']];
+let prefs={fs:10.5,font:'Noto Sans JP',color:'#111111',ls:0,mark:12,lw:1.2,mcolor:'#111111',stampName:'山田',stampMM:10.5,stampColor:'#d1392b',sstyle:'round',sfont:'kointai',fade:45,tilt:0,sweight:-1,stop:'総務部',autofit:true,snap:true};
+try{Object.assign(prefs,JSON.parse(localStorage.getItem('pdfkinyu.prefs')||'{}'))}catch(e){}
+const savePrefs=()=>{try{localStorage.setItem('pdfkinyu.prefs',JSON.stringify(prefs))}catch(e){}};
+
+let pdf=null,pdfBytes=null,fileName='書類.pdf',P=[],items=[],sel=null,tool='text',zoom=1,uid=1;
+const A={}; // analysis cache
+const imgs={}; // id -> {url,el}
+let hist=[],fut=[],pendingImg=null,editing=null,sess=false;
+
+/* ---------- toolbar ---------- */
+function buildBar(){
+ const b=$('#bar');
+ b.innerHTML=TOOLS.map(([t,l,k])=>`<button class="tb" data-t="${t}" aria-pressed="false" title="${l}（${k}）"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${l}</button>`).join('')+
+ `<span class="sep"></span><label class="tg"><input type="checkbox" id="afit">自動フィット</label><label class="tg"><input type="checkbox" id="snapc">ガイド吸着</label>
+ <span class="sep"></span><button class="tb" id="undo" title="元に戻す（Ctrl+Z）">↶<span>戻す</span></button><button class="tb" id="redo" title="やり直し（Ctrl+Y）">↷<span>進む</span></button>
+ <span class="sep"></span><button class="tb" id="zo" title="縮小">－</button><span id="zl">100%</span><button class="tb" id="zi" title="拡大">＋</button><button class="tb" id="zw" title="幅に合わせる">幅</button>`;
+ b.addEventListener('click',e=>{const t=e.target.closest('[data-t]');if(t)setTool(t.dataset.t)});
+ $('#afit').checked=prefs.autofit;$('#snapc').checked=prefs.snap;
+ $('#afit').onchange=e=>{prefs.autofit=e.target.checked;savePrefs()};
+ $('#snapc').onchange=e=>{prefs.snap=e.target.checked;savePrefs()};
+ $('#undo').onclick=undo;$('#redo').onclick=redo;
+ $('#zo').onclick=()=>setZoom(zoom/1.2);$('#zi').onclick=()=>setZoom(zoom*1.2);$('#zw').onclick=fitWidth;
+}
+function setTool(t){
+ commitEdit();
+ if(t==='image'&&!pendingImg){$('#imgIn').click()}
+ tool=t;
+ document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));
+ document.querySelectorAll('.ov').forEach(o=>o.classList.toggle('place',t!=='select'));
+ hint(HINT[t]);
+ if(t!=='select')select(null);else renderProps();
+}
+let hintT;function hint(s){hintEl.textContent=s;hintEl.style.top=view.getBoundingClientRect().top+10+'px';hintEl.style.display='block';clearTimeout(hintT);hintT=setTimeout(()=>hintEl.style.display='none',4500)}
+let toastT;function toast(s,ms=3500){const t=$('#toast');t.textContent=s;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',ms)}
+
+/* ---------- PDF loading ---------- */
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+async function openPdf(bytes,name,opt={}){
+ commitEdit();
+ if(pdf)await saveNow();
+ try{
+  const doc=await pdfjsLib.getDocument({data:bytes.slice(),...(window.PDFJS_OPT||{})}).promise;
+  pdf=doc;pdfBytes=bytes;fileName=name||'書類.pdf';
+  docId=opt.sample?null:hashDoc(bytes,fileName);bytesSaved=false;lastSaved='[]';
+  items=[];hist=[];fut=[];sel=null;for(const k in A)delete A[k];
+  $('#home').hidden=true;
+  P=[];
+  for(let i=1;i<=doc.numPages;i++){const page=await doc.getPage(i);P.push({page,vp1:page.getViewport({scale:1}),rot:page.rotate})}
+  $('#load').style.display='none';
+  buildPages();fitWidth();
+  $('#dlBtn').disabled=false;
+  setTool(tool==='select'?'text':tool);
+  makeThumb();
+  if(docId)await offerRestore(opt.restore);
+ }catch(e){console.error(e);toast('PDFを開けませんでした：'+(e.message||e))}
+}
+function buildPages(){
+ pagesEl.innerHTML='';
+ P.forEach((p,i)=>{
+  const d=document.createElement('div');d.className='pg';d.dataset.p=i;
+  d.innerHTML=`<span class="pn">${i+1} / ${P.length}</span><canvas class="bg"></canvas><div class="ov${tool!=='select'?' place':''}"></div>`;
+  p.el=d;p.ov=d.querySelector('.ov');p.cv=d.querySelector('canvas');
+  pagesEl.appendChild(d);
+ });
+ io.disconnect();P.forEach(p=>io.observe(p.el));
+}
+const io=new IntersectionObserver(es=>{for(const e of es){if(e.isIntersecting){const p=P[+e.target.dataset.p];if(p&&p.drawn!==zoom)drawPage(p)}}},{root:view,rootMargin:'600px'});
+async function drawPage(p){
+ p.drawn=zoom;const dpr=Math.min(devicePixelRatio||1,2);
+ const vp=p.page.getViewport({scale:zoom*dpr});
+ const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+ if(p.task)try{p.task.cancel()}catch(e){}
+ p.task=p.page.render({canvasContext:c.getContext('2d'),viewport:vp});
+ try{await p.task.promise}catch(e){return}
+ if(p.drawn!==zoom)return;
+ c.className='bg';p.cv.replaceWith(c);p.cv=c;
+}
+function layout(){
+ P.forEach(p=>{p.el.style.width=p.vp1.width*zoom+'px';p.el.style.height=p.vp1.height*zoom+'px'});
+ for(const it of items)place(it,true);
+ P.forEach(p=>{const r=p.el.getBoundingClientRect(),v=view.getBoundingClientRect();if(r.bottom>v.top-600&&r.top<v.bottom+600)drawPage(p);else p.drawn=null});
+}
+function setZoom(z){
+ commitEdit();
+ const old=zoom;zoom=Math.max(.3,Math.min(5,z));$('#zl').textContent=Math.round(zoom*100)+'%';
+ const cx=(view.scrollLeft+view.clientWidth/2)/old,cy=(view.scrollTop+view.clientHeight/2)/old;
+ layout();
+ view.scrollLeft=cx*zoom-view.clientWidth/2;view.scrollTop=cy*zoom-view.clientHeight/2;
+}
+function fitWidth(){if(!P.length)return;const w=Math.max(...P.map(p=>p.vp1.width));setZoom((view.clientWidth-40)/w)}
+
+/* ---------- page analysis (find boxes / glyphs / lines) ---------- */
+async function analysis(pi){
+ if(A[pi])return A[pi];
+ const p=P[pi],vp=p.page.getViewport({scale:AS});
+ const w=Math.round(vp.width),h=Math.round(vp.height);
+ const c=document.createElement('canvas');c.width=w;c.height=h;
+ const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,w,h);
+ await p.page.render({canvasContext:x,viewport:vp}).promise;
+ const d=x.getImageData(0,0,w,h).data,n=w*h;
+ const dark=new Uint8Array(n),ink=new Uint8Array(n),hl=new Uint8Array(n),vl=new Uint8Array(n);
+ for(let i=0;i<n;i++){const j=i*4,r=d[j],g=d[j+1],b=d[j+2],l=r*.3+g*.59+b*.11,sat=Math.max(r,g,b)-Math.min(r,g,b);
+  dark[i]=l<175?1:0;ink[i]=(l<222||(sat>38&&l<240))?1:0}
+ const L=Math.round(22*AS);
+ for(let y=0;y<h;y++){let s=-1;for(let xx=0;xx<=w;xx++){const on=xx<w&&dark[y*w+xx];if(on&&s<0)s=xx;if(!on&&s>=0){if(xx-s>=L)for(let k=s;k<xx;k++)hl[y*w+k]=1;s=-1}}}
+ for(let xx=0;xx<w;xx++){let s=-1;for(let y=0;y<=h;y++){const on=y<h&&dark[y*w+xx];if(on&&s<0)s=y;if(!on&&s>=0){if(y-s>=L)for(let k=s;k<y;k++)vl[k*w+xx]=1;s=-1}}}
+ return A[pi]={w,h,dark,ink,hl,vl,walls:{},seen:new Int32Array(n),q:new Int32Array(n),gen:0};
+}
+// wall masks: ink threshold (strict / faint) dilated by d px, so dashed, dotted, faint and broken borders still close
+const LEVELS=[['dark',1],['ink',1],['dark',2],['ink',2],['ink',3]];
+function wallOf(a,k){
+ if(a.walls[k])return a.walls[k];
+ const [src,d]=LEVELS[k],m=a[src],{w,h}=a,t=new Uint8Array(w*h),o=new Uint8Array(w*h);
+ for(let y=0;y<h;y++){let last=-1e9;for(let x=0;x<w;x++){if(m[y*w+x])last=x;if(x-last<=d)t[y*w+x]=1}
+  last=1e9;for(let x=w-1;x>=0;x--){if(m[y*w+x])last=x;if(last-x<=d)t[y*w+x]=1}}
+ for(let x=0;x<w;x++){let last=-1e9;for(let y=0;y<h;y++){if(t[y*w+x])last=y;if(y-last<=d)o[y*w+x]=1}
+  last=1e9;for(let y=h-1;y>=0;y--){if(t[y*w+x])last=y;if(last-y<=d)o[y*w+x]=1}}
+ return a.walls[k]=o;
+}
+function nearest(a,px,py,r,test){
+ for(let k=0;k<=r;k++)for(let dy=-k;dy<=k;dy++)for(let dx=-k;dx<=k;dx++){
+  if(Math.max(Math.abs(dx),Math.abs(dy))!==k)continue;const x=px+dx,y=py+dy;
+  if(x>=0&&y>=0&&x<a.w&&y<a.h&&test(y*a.w+x))return[x,y]}
+ return null;
+}
+function flood(a,k,px,py){
+ const wall=wallOf(a,k),d=LEVELS[k][1];
+ const s=nearest(a,px,py,4+d,i=>!wall[i]);if(!s)return null;
+ const {w,h,seen,q}=a,lim=w*h*.2,g=++a.gen;
+ let qh=0,qt=0,x0=s[0],x1=s[0],y0=s[1],y1=s[1];q[qt++]=s[1]*w+s[0];seen[q[0]]=g;
+ while(qh<qt){const i=q[qh++],x=i%w,y=(i-x)/w;
+  if(x===0||y===0||x===w-1||y===h-1||qt>lim)return null;
+  if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+  for(const j of[i-1,i+1,i-w,i+w])if(seen[j]!==g&&!wall[j]){seen[j]=g;q[qt++]=j}}
+ // dilation ate d px from each side: give it back so the box reaches the border's inner edge
+ const r={x:(x0-d+.5)/AS,y:(y0-d+.5)/AS,w:(x1-x0+2*d)/AS,h:(y1-y0+2*d)/AS,area:qt};
+ return r.w>4&&r.h>4?r:null;
+}
+// try strict to tolerant settings; a tolerant pass that closes a leak gives a much smaller box, so keep the smallest
+function cellAt(a,xp,yp){
+ const px=Math.round(xp*AS),py=Math.round(yp*AS);let best=null;
+ for(let k=0;k<LEVELS.length;k++){const r=flood(a,k,px,py);if(!r)continue;
+  if(!best||r.w*r.h<best.w*best.h*.8)best=r}
+ return best;
+}
+function glyphAt(a,xp,yp){
+ const {w,h,dark,hl,vl}=a,ok=i=>dark[i]&&!hl[i]&&!vl[i];
+ const s=nearest(a,Math.round(xp*AS),Math.round(yp*AS),Math.round(8*AS),ok);if(!s)return null;
+ const R=3,max=60*AS,seen=a.seen,g=++a.gen,q=[s[1]*w+s[0]];seen[q[0]]=g;
+ let x0=s[0],x1=s[0],y0=s[1],y1=s[1];
+ for(let k=0;k<q.length;k++){const i=q[k],x=i%w,y=(i-x)/w;
+  if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+  if(x1-x0>max||y1-y0>max)return null;
+  for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=w||Y>=h)continue;const j=Y*w+X;if(seen[j]!==g&&ok(j)){seen[j]=g;q.push(j)}}}
+ return{x:x0/AS,y:y0/AS,w:(x1-x0+1)/AS,h:(y1-y0+1)/AS};
+}
+function lineBelow(a,xp,yp,maxPt){
+ // a row where ink covers most of a window around the click: solid, dashed or dotted underline
+ const {w,ink}=a,px=Math.round(xp*AS),half=Math.round(14*AS),x0=Math.max(0,px-half),x1=Math.min(w-1,px+half);
+ const dens=y=>{let c=0;for(let x=x0;x<=x1;x++)c+=ink[y*w+x];return c/(x1-x0+1)};
+ for(let dy=0;dy<maxPt*AS;dy++){const y=Math.round(yp*AS)+dy;if(y<=1||y>=a.h-2)break;
+  if(dens(y)>.45&&(dens(y-2)<.3||dens(y+2)<.3))return y/AS}
+ return null;
+}
+function flashFit(pi,r){const f=document.createElement('div');f.className='fit';Object.assign(f.style,{left:r.x*zoom+'px',top:r.y*zoom+'px',width:r.w*zoom+'px',height:r.h*zoom+'px'});P[pi].ov.appendChild(f);setTimeout(()=>f.remove(),800)}
+
+/* ---------- drawing items (same code for screen and export) ---------- */
+const mctx=document.createElement('canvas').getContext('2d');
+function textLines(it){return(it.text||'').split('\n')}
+function lineW(ctx,s,ls,fs){if(!ls)return ctx.measureText(s).width;let w=0;for(const ch of s)w+=ctx.measureText(ch).width;return w+ls*fs*Math.max(0,[...s].length-1)}
+function measureText(it){
+ mctx.font=`${it.bold?700:400} ${it.fs}px "${it.font}"`;
+ const L=textLines(it);
+ it.w=it.comb?Math.max(1,...L.map(l=>[...l].length))*it.comb:Math.max(it.fs*.6,...L.map(l=>lineW(mctx,l,it.ls,it.fs)))+1;
+ it.h=L.length*it.fs*1.25;
+}
+function paint(ctx,it,S){
+ ctx.save();ctx.scale(S,S);const w=it.w,h=it.h,m=Math.min(w,h);
+ ctx.lineCap='round';ctx.lineJoin='round';
+ if(it.type==='text'){
+  ctx.fillStyle=it.color;ctx.font=`${it.bold?700:400} ${it.fs}px "${it.font}"`;ctx.textBaseline='middle';
+  textLines(it).forEach((l,i)=>{const y=(i+.5)*it.fs*1.25;
+   if(it.comb){ctx.textAlign='center';[...l].forEach((ch,k)=>ctx.fillText(ch,(k+.5)*it.comb,y))}
+   else if(!it.ls)ctx.fillText(l,0,y);else{let x=0;for(const ch of l){ctx.fillText(ch,x,y);x+=ctx.measureText(ch).width+it.ls*it.fs}}});
+ }else if(it.type==='check'){
+  ctx.strokeStyle=it.color;ctx.lineWidth=m*.13;ctx.beginPath();ctx.moveTo(w*.15,h*.55);ctx.lineTo(w*.42,h*.82);ctx.lineTo(w*.88,h*.16);ctx.stroke();
+ }else if(it.type==='cross'){
+  ctx.strokeStyle=it.color;ctx.lineWidth=m*.12;const p=m*.12;ctx.beginPath();ctx.moveTo(p,p);ctx.lineTo(w-p,h-p);ctx.moveTo(w-p,p);ctx.lineTo(p,h-p);ctx.stroke();
+ }else if(it.type==='circle'){
+  ctx.strokeStyle=it.color;ctx.lineWidth=it.lw;ctx.beginPath();ctx.ellipse(w/2,h/2,Math.max(1,w/2-it.lw/2),Math.max(1,h/2-it.lw/2),0,0,Math.PI*2);ctx.stroke();
+ }else if(it.type==='stamp'){
+  // seal drawn flat, then inked (uneven, worn) on its own canvas, then laid on slightly tilted
+  const W=Math.max(1,Math.ceil(w*S)),H=Math.max(1,Math.ceil(h*S)),oc=document.createElement('canvas');oc.width=W;oc.height=H;
+  const o=oc.getContext('2d');o.scale(W/w,H/h);drawSeal(o,it,w,h);inkTexture(o,W,H,it);
+  const t=(it.tilt||0)*Math.PI/180,k=it.sstyle==='square'||it.sstyle==='oval'?1/(Math.abs(Math.cos(t))+Math.abs(Math.sin(t))*.5):1;
+  ctx.globalAlpha=.93;ctx.translate(w/2,h/2);ctx.rotate(t);ctx.scale(k,k);ctx.drawImage(oc,-w/2,-h/2,w,h);
+ }else if(it.type==='image'){
+  const im=imgs[it.img];if(im&&im.el.complete)ctx.drawImage(im.el,0,0,w,h);
+ }else if(it.type==='white'){
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);
+ }
+ ctx.restore();
+}
+/* ---------- seal (印鑑) ---------- */
+const SFONTS={kointai:{n:'古印体風',fam:'Yuji Boku',w:400,er:1},kaisho:{n:'楷書',fam:'Yuji Syuku',w:400,er:.45},mincho:{n:'太明朝',fam:'Shippori Mincho B1',w:800,er:.35},gothic:{n:'角ゴシック',fam:'Zen Kaku Gothic New',w:900,er:1.1}};
+const SSTYLES=[['round','丸印',4],['oval','小判',5],['square','角印',9],['date','日付印',4]];
+const SCOLORS=[['#d1392b','朱肉'],['#b8121b','赤'],['#1f2a6b','藍'],['#1d1d1d','黒']];
+const sfont=it=>SFONTS[it.font]||SFONTS.kointai;
+const sealChars=it=>[...(it.text||'').replace(/\s/g,'')].slice(0,(SSTYLES.find(x=>x[0]===(it.sstyle||'round'))||[0,0,4])[2]);
+function sealFontSpecs(it){const f=sfont(it);return[[`${f.w} 20px "${f.fam}"`,(it.text||'')+(it.top||'')+(it.date||'')+'0123456789.']]}
+// draw one character (or a short line) stretched to fill a box, like engraved seal lettering
+function fitText(o,str,cx,cy,bw,bh,f,maxStretch){
+ if(!str)return;o.font=`${f.w} 100px "${f.fam}"`;const m=o.measureText(str);
+ const L=m.actualBoundingBoxLeft,Rt=m.actualBoundingBoxRight,A=m.actualBoundingBoxAscent,D=m.actualBoundingBoxDescent,gw=L+Rt,gh=A+D;if(gw<1||gh<1)return;
+ let sx=bw/gw,sy=bh/gh;const s0=Math.min(sx,sy),ms=maxStretch||1.4;sx=Math.min(sx,s0*ms);sy=Math.min(sy,s0*ms);
+ o.save();o.translate(cx,cy);o.scale(sx,sy);o.textAlign='left';o.textBaseline='alphabetic';
+ const x=(L-Rt)/2,y=(A-D)/2;o.fillText(str,x,y);
+ // weight: grow (+) or erode (-) strokes by a share of the letter's box, gentler for fonts with hairlines
+ const b=(f.wt||0)*.016*Math.min(bw,bh)*(f.er||1);
+ if(b){o.lineWidth=Math.abs(b)*2/(sx+sy);o.lineJoin='round';if(b<0)o.globalCompositeOperation='destination-out';o.strokeText(str,x,y)}
+ o.restore();
+}
+function drawSeal(o,it,w,h){
+ const st=it.sstyle||'round',f={...sfont(it)},d=Math.min(w,h),cx=w/2,cy=h/2,ch=sealChars(it),n=ch.length;
+ o.fillStyle=o.strokeStyle=it.color;f.wt=it.weight||0;
+ if(st==='round'){
+  const lw=d*.06;o.lineWidth=lw;o.beginPath();o.ellipse(cx,cy,w/2-lw/2,h/2-lw/2,0,0,Math.PI*2);o.stroke();
+  const B={1:[[0,0,.6,.6]],2:[[0,-.185,.5,.34],[0,.185,.5,.34]],3:[[0,-.265,.38,.235],[0,0,.56,.235],[0,.265,.38,.235]],
+   4:[[.15,-.15,.27,.27],[.15,.15,.27,.27],[-.15,-.15,.27,.27],[-.15,.15,.27,.27]]}[n]||[];
+  B.forEach(([x,y,bw,bh],i)=>fitText(o,ch[i],cx+x*w,cy+y*h,bw*w,bh*h,f));
+ }else if(st==='oval'){
+  const lw=w*.075;o.lineWidth=lw;o.beginPath();o.ellipse(cx,cy,w/2-lw/2,h/2-lw/2,0,0,Math.PI*2);o.stroke();
+  const tot=h*(n<=2?.66:.74),bh=tot/Math.max(1,n);
+  ch.forEach((c,i)=>{const y=cy-tot/2+bh*(i+.5),half=Math.sqrt(Math.max(0,1-((y-cy)/(h/2-lw*1.6))**2))*(w/2-lw*1.6);fitText(o,c,cx,y,Math.min(w*.56,half*2),bh*.9,f)});
+ }else if(st==='square'){
+  const lw=d*.075;o.lineWidth=lw;o.lineJoin='miter';o.strokeRect(lw/2,lw/2,w-lw,h-lw);
+  const cols=n<=1?1:n<=4?2:3,rows=Math.ceil(n/cols)||1,pad=lw+d*.05,cw=(w-2*pad)/cols,rh=(h-2*pad)/rows;
+  // traditional order: right column first, top to bottom
+  ch.forEach((c,i)=>{const col=cols-1-Math.floor(i/rows),row=i%rows;fitText(o,c,pad+cw*(col+.5),pad+rh*(row+.5),cw*.9,rh*.9,f)});
+ }else{ // date stamp: top / date band / bottom
+  const lw=d*.05,r=d/2-lw/2,bl=d*.028,yb=d*.155;o.lineWidth=lw;o.beginPath();o.arc(cx,cy,r,0,Math.PI*2);o.stroke();
+  const ri=r-lw/2,hx=Math.sqrt(ri*ri-yb*yb);o.lineWidth=bl;o.beginPath();o.moveTo(cx-hx,cy-yb);o.lineTo(cx+hx,cy-yb);o.moveTo(cx-hx,cy+yb);o.lineTo(cx+hx,cy+yb);o.stroke();
+  const zone=(y0,y1)=>{const ym=Math.max(Math.abs(y0),Math.abs(y1));return 2*Math.sqrt(Math.max(0,ri*ri-ym*ym))*.86};
+  fitText(o,[...(it.top||'')].slice(0,6).join(''),cx,cy-d*.29,zone(-d*.42,-d*.19)*1.08,d*.17,f,2.2);
+  fitText(o,it.date||'',cx,cy,hx*2*.88,yb*2*.72,f,2.4);
+  fitText(o,ch.join(''),cx,cy+d*.29,zone(d*.19,d*.42)*1.08,d*.17,f,2.2);
+ }
+}
+// value noise in the seal's own 0..1 space, so screen and PDF show the same wear
+function hash3(x,y,s){let h=Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(s,1442695041)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296}
+function vnoise(x,y,s){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
+ const a=hash3(ix,iy,s),b=hash3(ix+1,iy,s),c=hash3(ix,iy+1,s),d=hash3(ix+1,iy+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+function inkTexture(o,W,H,it){
+ const f=(it.fade??45)/100,seed=it.seed||7;if(f<=0)return;
+ const img=o.getImageData(0,0,W,H),p=img.data;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4+3;if(!p[i])continue;const u=x/W,v=y/H;
+  const lo=vnoise(u*3.2,v*3.2,seed),mid=vnoise(u*11,v*11,seed+5),hi=vnoise(u*38,v*38,seed+11),gr=vnoise(u*90,v*90,seed+17);
+  let ink=1-f*(1.1*Math.max(0,lo-.52)+.55*Math.max(0,mid-.45)+.25*gr);
+  if(hi>1-.16*f)ink*=.12+.5*(1-f);
+  if(gr>1-.1*f)ink*=.3;
+  p[i]=p[i]*Math.max(0,Math.min(1,ink))}
+ o.putImageData(img,0,0);
+}
+function stampSize(st,base){return st==='oval'?[base*.74,base]:[base,base]}
+function stampDefaults(){const d=new Date();return{sstyle:prefs.sstyle,weight:prefs.sweight??-1,font:prefs.sfont,fade:prefs.fade,tilt:prefs.tilt,top:prefs.stop,date:`${String(d.getFullYear()).slice(2)}.${d.getMonth()+1}.${d.getDate()}`,seed:1+Math.floor(Math.random()*1e6)}}
+
+function render(it){
+ if(!it.el){
+  it.el=document.createElement('div');it.el.className='it';it.el.innerHTML='<canvas></canvas><span class="h"></span>';it.el.dataset.id=it.id;
+ }
+ if(it.el.parentNode!==P[it.page].ov)P[it.page].ov.appendChild(it.el);
+ if(it.type==='text')measureText(it);
+ place(it);
+ const c=it.el.firstChild,dpr=Math.min(devicePixelRatio||1,2),S=zoom*dpr,pad=it.type==='text'?2:0;
+ c.width=Math.max(1,Math.ceil((it.w)*S));c.height=Math.max(1,Math.ceil((it.h)*S));
+ const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);paint(x,it,S);
+ it.el.classList.toggle('sel',sel===it);
+ if(it.type==='text'||it.type==='stamp'){const [f]=it.type==='stamp'?sealFontSpecs(it)[0]:[`400 20px "${it.font}"`];
+  if(!document.fonts.check(f,it.text||'あ'))document.fonts.load(f,it.text||'あ').then(()=>{if(it.el&&items.includes(it))render(it)})}
+ it.el.classList.toggle('seal',it.type==='stamp');
+}
+function place(it,rerender){
+ if(!it.el)return;Object.assign(it.el.style,{left:it.x*zoom+'px',top:it.y*zoom+'px',width:it.w*zoom+'px',height:it.h*zoom+'px'});
+ if(rerender){const c=it.el.firstChild,dpr=Math.min(devicePixelRatio||1,2),S=zoom*dpr;c.width=Math.max(1,Math.ceil(it.w*S));c.height=Math.max(1,Math.ceil(it.h*S));paint(c.getContext('2d'),it,S)}
+}
+function renderAll(){document.querySelectorAll('.it').forEach(e=>e.remove());for(const it of items){it.el=null;render(it)}renderProps()}
+
+/* ---------- history ---------- */
+const strip=it=>{const o={...it};delete o.el;return o};
+const snap=()=>JSON.stringify(items.map(strip));
+function change(label){hist.push({s:snap(),label:label||'変更',t:Date.now()});if(hist.length>150)hist.shift();fut=[];dirty()}
+function restore(s){const sid=sel&&sel.id;items=JSON.parse(s);sel=items.find(i=>i.id===sid)||null;renderAll()}
+function undo(){commitEdit();if(!hist.length)return;const e=hist.pop();fut.push({s:snap(),label:e.label,t:e.t});restore(e.s);dirty()}
+function redo(){if(!fut.length)return;const e=fut.pop();hist.push({s:snap(),label:e.label,t:e.t});restore(e.s);dirty()}
+const TN={text:'文字',check:'チェック',circle:'まる',cross:'バツ',stamp:'印鑑',image:'画像',white:'白塗り'};
+const nameOf=it=>TN[it.type]+(it.type==='text'||it.type==='stamp'?`「${[...(it.text||'')].slice(0,12).join('')}」`:'');
+
+/* ---------- create items ---------- */
+function newItem(o){const it={id:uid++,...o};items.push(it);render(it);select(it);return it}
+// what the click at (x,y) should snap to, for the current tool
+function target(a,x,y){
+ if(!a)return null;
+ if(tool==='circle'){const g=glyphAt(a,x,y);return g&&{k:'glyph',r:g}}
+ const c=cellAt(a,x,y),lim={text:[1e9,prefs.fs*4.5],check:[45,45],cross:[45,45],stamp:[120,120],image:[300,200],white:[300,150]}[tool];
+ if(c&&lim&&c.w<lim[0]&&c.h<lim[1]&&(tool!=='text'||c.w>prefs.fs))return{k:'cell',r:c};
+ if(tool==='text'){const ly=lineBelow(a,x,y,prefs.fs*1.6);if(ly!==null)return{k:'line',r:{x:x-prefs.fs*.3,y:ly-1,w:prefs.fs*8,h:2},ly}}
+ if(tool==='stamp'){const g=glyphAt(a,x,y);if(g&&g.w<20&&g.h<20)return{k:'glyph',r:g}}
+ return null;
+}
+async function create(pi,x,y,force){
+ const a=prefs.autofit&&!force?await analysis(pi):null;
+ const T=force?{k:'cell',r:force}:target(a,x,y),c=T&&T.k==='cell'?T.r:null;
+ change(TN[tool]+'を追加');
+ if(T&&!force)flashFit(pi,T.r);
+ if(tool==='text'){
+  let fs=prefs.fs,tx=x-fs*.3,ty=y-fs*.625,comb=0;
+  if(c){
+   fs=Math.max(5,Math.min(prefs.fs,(c.h-3)/1.25));
+   ty=c.y+(c.h-fs*1.25)/2;
+   tx=(force||x-c.x<fs*2.5)?c.x+Math.min(3,c.w*.1):x-fs*.3;
+   if(a&&c.w<c.h*1.6&&c.h<40)for(let d=c.w+.5;d<c.w*2.2;d+=1){const n=cellAt(a,c.x+c.w/2+d,c.y+c.h/2);
+    const same=m=>m&&Math.abs(m.w-c.w)<2&&Math.abs(m.y-c.y)<2&&Math.abs(m.x-c.x)>c.w*.6,m=same(n)?n:cellAt(a,c.x+c.w/2-d,c.y+c.h/2);
+    if(same(m)){comb=Math.abs(m.x-c.x);fs=Math.max(5,Math.min(prefs.fs*1.4,c.h*.72));ty=c.y+(c.h-fs*1.25)/2;tx=c.x+(c.w-comb)/2;break}}
+  }else if(T&&T.k==='line'){ty=T.ly-fs*1.25-1}
+  const it=newItem({type:'text',page:pi,x:tx,y:ty,w:10,h:10,text:'',fs,font:prefs.font,color:prefs.color,ls:prefs.ls,bold:false,comb});
+  if(comb)hint('マス目を検出しました：1マスに1文字ずつ入ります');
+  startEdit(it,true);
+ }else if(tool==='check'||tool==='cross'){
+  let s=prefs.mark,r={x:x-s/2,y:y-s/2,w:s,h:s};
+  if(c){s=Math.min(c.w,c.h)*.82;r={x:c.x+(c.w-s)/2,y:c.y+(c.h-s)/2,w:s,h:s}}
+  newItem({type:tool,page:pi,...r,color:prefs.mcolor});
+ }else if(tool==='circle'){
+  let r={x:x-10,y:y-8,w:20,h:16};
+  if(force)r=force;
+  else if(T){const g=T.r,px=Math.max(3.5,g.h*.42),py=Math.max(3,g.h*.34);r={x:g.x-px,y:g.y-py,w:g.w+px*2,h:g.h+py*2}}
+  newItem({type:'circle',page:pi,...r,color:prefs.mcolor,lw:prefs.lw});
+ }else if(tool==='stamp'){
+  let [sw,sh]=stampSize(prefs.sstyle,prefs.stampMM*MM),cx=x,cy=y;
+  if(c){const k=force?Math.min(c.w/sw,c.h/sh):Math.min(1,c.w*.88/sw,c.h*.88/sh);sw*=k;sh*=k;cx=c.x+c.w/2;cy=c.y+c.h/2}
+  else if(T){cx=T.r.x+T.r.w/2;cy=T.r.y+T.r.h/2}
+  newItem({type:'stamp',page:pi,x:cx-sw/2,y:cy-sh/2,w:sw,h:sh,text:prefs.stampName,color:prefs.stampColor,...stampDefaults()});
+ }else if(tool==='image'){
+  if(!pendingImg){hist.pop();$('#imgIn').click();return}
+  const im=imgs[pendingImg],ar=im.el.naturalHeight/im.el.naturalWidth;let w=40*MM,h=w*ar,r={x:x-w/2,y:y-h/2,w,h};
+  if(c){const k=Math.min(c.w*(force?1:.92)/w,c.h*(force?1:.88)/h);w*=k;h*=k;r={x:c.x+(c.w-w)/2,y:c.y+(c.h-h)/2,w,h}}
+  newItem({type:'image',page:pi,...r,img:pendingImg});
+ }else if(tool==='white'){
+  newItem({type:'white',page:pi,...(c?{x:c.x,y:c.y,w:c.w,h:c.h}:{x:x-15,y:y-6,w:30,h:12})});
+ }
+}
+
+/* hover preview: show where a click would snap before clicking */
+const pv=document.createElement('div');pv.className='pv';
+let pvBusy=false,pvNext=null;
+function hidePv(){pv.remove()}
+async function preview(pi,x,y){
+ if(pvBusy){pvNext=[pi,x,y];return}pvBusy=true;
+ try{const a=prefs.autofit?await analysis(pi):null,T=target(a,x,y);
+  if(!T||drag||editing||tool==='select')hidePv();
+  else{const r=T.r;Object.assign(pv.style,{left:r.x*zoom+'px',top:r.y*zoom+'px',width:r.w*zoom+'px',height:Math.max(2,r.h*zoom)+'px'});
+   pv.classList.toggle('ln',T.k==='line');pv.classList.toggle('gl',T.k==='glyph');if(pv.parentNode!==P[pi].ov)P[pi].ov.appendChild(pv)}}
+ finally{pvBusy=false;if(pvNext){const n=pvNext;pvNext=null;preview(...n)}}
+}
+pagesEl.addEventListener('pointermove',e=>{
+ if(drag||e.pointerType!=='mouse'||tool==='select'||editing)return;
+ const ov=e.target.closest('.ov');if(!ov||e.target.closest('.it')){hidePv();return}
+ const r=ov.getBoundingClientRect();preview(+ov.parentNode.dataset.p,(e.clientX-r.left)/zoom,(e.clientY-r.top)/zoom);
+});
+pagesEl.addEventListener('pointerleave',hidePv);
+
+/* ---------- inline text editing ---------- */
+function startEdit(it,isNew){
+ commitEdit();if(!isNew)change(nameOf(it)+'を編集');editing={it,isNew,before:it.text};
+ const t=document.createElement('textarea');t.className='ed';t.value=it.text;t.setAttribute('aria-label','記入する文字');
+ const fit=()=>{it.text=t.value;measureText(it);Object.assign(t.style,{left:it.x*zoom+'px',top:it.y*zoom+'px',width:Math.max(it.w,it.fs*2)*zoom+8+'px',height:it.h*zoom+2+'px',font:`${it.bold?700:400} ${it.fs*zoom}px/${1.25} "${it.font}"`,color:it.color,letterSpacing:(it.comb?it.comb-it.fs*.58:it.ls*it.fs)*zoom+'px',paddingLeft:(it.comb?(it.comb-it.fs*.58)/2*zoom:0)+'px'})};
+ fit();it.el.style.visibility='hidden';
+ t.oninput=()=>{fit();if(sel===it){const ta=$('#pText');if(ta&&document.activeElement!==ta)ta.value=it.text}};
+ t.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();commitEdit()}if(e.key==='Escape'){e.preventDefault();commitEdit()}e.stopPropagation()};
+ t.onblur=()=>setTimeout(()=>{if(editing&&editing.ta===t)commitEdit()},0);
+ P[it.page].ov.appendChild(t);editing.ta=t;
+ t.focus({preventScroll:true});setTimeout(()=>{if(editing&&editing.ta===t&&document.activeElement!==t)t.focus({preventScroll:true})},0);
+}
+function commitEdit(){
+ if(!editing)return;const{it,ta,isNew,before}=editing;editing=null;
+ it.text=ta.value;ta.remove();if(it.el)it.el.style.visibility='';
+ if(!it.text.trim()){remove(it,true);if(isNew)hist.pop();return}
+ if(!isNew&&before===it.text)hist.pop();
+ if(isNew&&hist.length)hist[hist.length-1].label=nameOf(it)+'を追加';
+ dirty();
+ render(it);renderProps();
+}
+function remove(it,silent,label){if(!silent)change(nameOf(it)+(label||'を削除'));items=items.filter(i=>i!==it);if(it.el)it.el.remove();if(sel===it)sel=null;renderProps()}
+
+/* ---------- selection & props ---------- */
+function select(it){
+ const prev=sel;sel=it;
+ if(prev&&prev.el)prev.el.classList.remove('sel');
+ if(it&&it.el)it.el.classList.add('sel');
+ renderProps();
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r1=v=>Math.round(v*10)/10;
+function swatches(id,val,list){return`<div class="sw" id="${id}">${(list||COLORS).map(([c,n])=>`<button style="background:${c}" data-c="${c}" aria-label="${n}" aria-pressed="${c===val}"></button>`).join('')}</div>`}
+function today(kind){const d=new Date(),y=d.getFullYear(),m=d.getMonth()+1,dd=d.getDate();
+ if(kind==='w')return`${y}年${m}月${dd}日`;if(kind==='r')return`令和${y-2018}年${m}月${dd}日`;if(kind==='s')return`${y}/${m}/${dd}`;return''}
+function renderProps(){
+ const it=sel,t=it?it.type:tool;
+ const lbl={text:'文字',check:'チェック',circle:'まる',cross:'バツ',stamp:'印鑑',image:'画像',white:'白塗り',select:'選択'}[t];
+ let h=`<h2>${it?lbl+'を編集':lbl+'の設定'}</h2>`;
+ if(!it)h+=`<p>${esc(HINT[t]||'')}</p>`;
+ if(t==='text'){
+  const v=it||{fs:prefs.fs,font:prefs.font,color:prefs.color,ls:prefs.ls,text:''};
+  if(it)h+=`<div class="f"><label for="pText">内容（Shift+Enterで改行）</label><textarea id="pText">${esc(v.text)}</textarea></div>`;
+  h+=`<div class="f"><span>よく使う文字</span><div class="chips"><button data-ins="w">${today('w')}</button><button data-ins="r">${today('r')}</button><button data-ins="s">${today('s')}</button></div></div>`;
+  h+=`<div class="row"><div class="f"><label for="pFs">文字サイズ（pt）</label><input id="pFs" type="number" step="0.5" min="4" max="72" value="${r1(v.fs)}"></div>
+   <div class="f"><label for="pLs">文字間隔（字）</label><input id="pLs" type="number" step="0.1" min="-0.3" max="5" value="${v.ls}"></div></div>
+   ${it?`<div class="f"><label for="pComb">マス目の間隔（mm、0で通常の文字）</label><input id="pComb" type="number" step="0.1" min="0" value="${r1((it.comb||0)/MM)}"></div>`:''}
+   <div class="f"><label for="pFont">書体</label><select id="pFont">${FONTS.map(([f,n])=>`<option value="${f}"${f===v.font?' selected':''}>${n}</option>`).join('')}</select></div>
+   <div class="f"><span>色</span>${swatches('pCol',v.color)}</div>`;
+ }else if(t==='check'||t==='cross'||t==='circle'){
+  const v=it||{color:prefs.mcolor,lw:prefs.lw,w:prefs.mark};
+  h+=`<div class="f"><span>色</span>${swatches('pCol',v.color)}</div>`;
+  if(t==='circle')h+=`<div class="f"><label for="pLw">線の太さ（pt）</label><input id="pLw" type="number" step="0.2" min="0.3" max="6" value="${v.lw}"></div>`;
+  else if(!it)h+=`<div class="f"><label for="pMark">枠がないときの大きさ（pt）</label><input id="pMark" type="number" step="1" min="4" max="60" value="${prefs.mark}"></div>`;
+ }else if(t==='stamp'){
+  const v=it||{text:prefs.stampName,color:prefs.stampColor,...stampDefaults()},st=v.sstyle||'round',mx=SSTYLES.find(x=>x[0]===st)[2];
+  h+=`<canvas id="sPrev" width="240" height="240" style="width:120px;height:120px;display:block;margin:0 auto 10px;background:#fff;border-radius:8px;border:1px solid var(--line)" aria-label="印影のプレビュー"></canvas>
+   <div class="f"><span>種類</span><div class="chips">${SSTYLES.map(([k,n])=>`<button data-sst="${k}" aria-pressed="${k===st}">${n}</button>`).join('')}</div></div>
+   ${st==='date'?`<div class="f"><label for="pSTop">上段（部署・会社名）</label><input id="pSTop" maxlength="6" value="${esc(v.top||'')}"></div>
+   <div class="f"><label for="pSDate">日付</label><input id="pSDate" maxlength="10" value="${esc(v.date||'')}"></div>`:''}
+   <div class="f"><label for="pSName">${st==='date'?'下段（名前）':'印鑑の文字'}（1〜${mx}文字）</label><input id="pSName" maxlength="${mx}" value="${esc(v.text)}"></div>
+   <div class="f"><label for="pSFont">書体</label><select id="pSFont">${Object.entries(SFONTS).map(([k,f])=>`<option value="${k}"${k===(v.font||'kointai')?' selected':''}>${f.n}</option>`).join('')}</select></div>
+   <div class="f"><label for="pWeight">文字の太さ（左ほど細い）</label><input id="pWeight" type="range" min="-3" max="3" step="1" value="${v.weight||0}"></div>
+   <div class="f"><span>色</span>${swatches('pCol',v.color,SCOLORS)}</div>
+   <div class="row"><div class="f"><label for="pFade">かすれ</label><input id="pFade" type="range" min="0" max="100" value="${v.fade??45}"></div>
+   <div class="f"><label for="pTilt">傾き</label><input id="pTilt" type="range" min="-15" max="15" value="${v.tilt||0}"></div></div>
+   ${it?'<div class="acts" style="margin:-4px 0 12px"><button class="ab" id="pReseed">押し直す（かすれ方を変える）</button></div>':''}`;
+  if(!it)h+=`<div class="f"><label for="pSmm">標準の大きさ（mm）</label><input id="pSmm" type="number" step="0.5" min="6" max="40" value="${prefs.stampMM}"></div>
+   <p>印影の画像があれば「画像」ツールで読み込めます（白い背景は自動で透明になります）。</p>`;
+ }else if(t==='image'&&!it){
+  h+=`<div class="acts"><button class="ab" id="pPick">画像を選ぶ</button></div>`;
+ }
+ if(!it&&clip)h+=`<div class="acts"><button class="ab" id="pPaste">貼り付け（${esc(clip.plain||'コピーした項目')}）</button></div>`;
+ if(it){
+  h+=`<div class="row"><div class="f"><label for="pX">左から（mm）</label><input id="pX" type="number" step="0.5" value="${r1(it.x/MM)}"></div><div class="f"><label for="pY">上から（mm）</label><input id="pY" type="number" step="0.5" value="${r1(it.y/MM)}"></div></div>`;
+  if(it.type!=='text')h+=`<div class="row"><div class="f"><label for="pW">幅（mm）</label><input id="pW" type="number" step="0.5" min="1" value="${r1(it.w/MM)}"></div><div class="f"><label for="pH">高さ（mm）</label><input id="pH" type="number" step="0.5" min="1" value="${r1(it.h/MM)}"></div></div>`;
+  h+=`<div class="acts">${it.type==='text'?'<button class="ab" id="pEdit">文字を編集</button>':''}<button class="ab" id="pCopy">コピー</button>${clip?'<button class="ab" id="pPaste">貼り付け</button>':''}<button class="ab" id="pDup">複製</button><button class="ab del" id="pDel">削除</button></div>`;
+ }
+ h+=`<div class="kb"><b>使い方</b><br>ツールを選んで、書類の枠・下線・文字をクリック。マウスを乗せると合わせる先が緑の点線で出ます。<br>出ないときは<b>ドラッグで範囲を囲む</b>と、その範囲に合わせます。<br><b>矢印キー</b> 0.5pt移動（Shift で 5pt）<br><b>Ctrl+C / X / V</b> コピー・切り取り・貼り付け（マウスの位置に貼り付け、枠があれば合わせます。ほかのアプリの文字や画像も貼り付けできます）<br><b>Delete</b> 削除　<b>Ctrl+D</b> 複製<br><b>Ctrl+Z / Y</b> 戻す・進む<br><b>ダブルクリック</b> 文字を編集<br><b>Alt</b>を押しながらドラッグで吸着なし<br>ファイルはこの端末の中だけで処理され、どこにも送信されません。</div>`;
+ props.innerHTML=h;
+ drawSealPrev();
+}
+function drawSealPrev(){
+ const c=$('#sPrev');if(!c)return;const v=sel&&sel.type==='stamp'?sel:{type:'stamp',text:prefs.stampName,color:prefs.stampColor,...stampDefaults(),seed:7};
+ const [w,h]=stampSize(v.sstyle,100),k=Math.min(c.width*.84/w,c.height*.84/h),x=c.getContext('2d');
+ x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.translate((c.width-w*k)/2,(c.height-h*k)/2);
+ paint(x,{...v,w,h},k);
+ const f=sealFontSpecs(v)[0];if(!document.fonts.check(f[0],f[1]))document.fonts.load(f[0],f[1]).then(drawSealPrev);
+}
+const upd=fn=>{if(!sess){change(nameOf(sel)+'の設定を変更');sess=true}fn(sel);if(sel.type==='text')measureText(sel);render(sel)};
+props.addEventListener('focusout',()=>{sess=false});
+props.addEventListener('input',e=>{
+ const id=e.target.id,v=e.target.value,n=parseFloat(v),it=sel;
+ if(it){
+  if(id==='pText')upd(i=>i.text=v);
+  else if(id==='pFs'&&n>=2)upd(i=>i.fs=n);
+  else if(id==='pLs'&&!isNaN(n))upd(i=>i.ls=n);
+  else if(id==='pComb'&&n>=0)upd(i=>i.comb=n*MM);
+  else if(id==='pFont')upd(i=>i.font=v);
+  else if(id==='pLw'&&n>0)upd(i=>i.lw=n);
+  else if(id==='pSName')upd(i=>i.text=v);
+  else if(id==='pSTop')upd(i=>i.top=v);
+  else if(id==='pSDate')upd(i=>i.date=v);
+  else if(id==='pSFont')upd(i=>i.font=v);
+  else if(id==='pFade')upd(i=>i.fade=+v);
+  else if(id==='pWeight')upd(i=>i.weight=+v);
+  else if(id==='pTilt')upd(i=>i.tilt=+v);
+  else if(id==='pX'&&!isNaN(n))upd(i=>i.x=n*MM);
+  else if(id==='pY'&&!isNaN(n))upd(i=>i.y=n*MM);
+  else if(id==='pW'&&n>0)upd(i=>{if(i.type==='stamp'){i.h*=n*MM/i.w;i.w=n*MM}else if(i.type==='check'||i.type==='cross'){i.h=i.w=n*MM}else i.w=n*MM});
+  else if(id==='pH'&&n>0)upd(i=>{if(i.type==='stamp'){i.w*=n*MM/i.h;i.h=n*MM}else if(i.type==='check'||i.type==='cross'){i.h=i.w=n*MM}else i.h=n*MM});
+  if(id==='pFs'&&n>=2)prefs.fs=n;if(id==='pFont')prefs.font=v;if(id==='pSName'&&v.trim())prefs.stampName=v;if(id==='pLw'&&n>0)prefs.lw=n;
+ }else{
+  if(id==='pFs'&&n>=2)prefs.fs=n;if(id==='pLs'&&!isNaN(n))prefs.ls=n;if(id==='pFont')prefs.font=v;if(id==='pLw'&&n>0)prefs.lw=n;
+  if(id==='pWeight')prefs.sweight=+v;if(id==='pSTop')prefs.stop=v;if(id==='pSFont')prefs.sfont=v;if(id==='pFade')prefs.fade=+v;if(id==='pTilt')prefs.tilt=+v;
+  if(id==='pMark'&&n>0)prefs.mark=n;if(id==='pSName')prefs.stampName=v;if(id==='pSmm'&&n>0)prefs.stampMM=n;
+ }
+ if(sel&&sel.type==='stamp'){if(id==='pWeight')prefs.sweight=+v;if(id==='pSFont')prefs.sfont=v;if(id==='pFade')prefs.fade=+v;if(id==='pTilt')prefs.tilt=+v;if(id==='pSTop')prefs.stop=v}
+ savePrefs();drawSealPrev();
+});
+props.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.c){const c=b.dataset.c;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  const t=sel?sel.type:tool;
+  if(t==='text')prefs.color=c;else if(t==='stamp')prefs.stampColor=c;else prefs.mcolor=c;savePrefs();
+  if(sel){change(nameOf(sel)+'の色を変更');sel.color=c;render(sel)}drawSealPrev();return}
+ if(b.dataset.sst){const st=b.dataset.sst;prefs.sstyle=st;savePrefs();
+  if(sel&&sel.type==='stamp'){change(nameOf(sel)+'の種類を変更');const cx=sel.x+sel.w/2,cy=sel.y+sel.h/2,[w,h]=stampSize(st,sel.h);sel.sstyle=st;sel.w=w;sel.h=h;sel.x=cx-w/2;sel.y=cy-h/2;
+   const mx=SSTYLES.find(x=>x[0]===st)[2];sel.text=[...sel.text].slice(0,mx).join('');if(st==='date'){sel.top=sel.top??prefs.stop;sel.date=sel.date||stampDefaults().date}render(sel)}
+  renderProps();return}
+ if(b.id==='pReseed'&&sel){change(nameOf(sel)+'を押し直し');sel.seed=1+Math.floor(Math.random()*1e6);render(sel);drawSealPrev();return}
+ if(b.dataset.ins){const s=today(b.dataset.ins);
+  if(editing){const ta=editing.ta,p=ta.selectionStart;ta.value=ta.value.slice(0,p)+s+ta.value.slice(ta.selectionEnd);ta.oninput();ta.focus()}
+  else if(sel&&sel.type==='text'){change('日付を入力');sel.text+=s;render(sel);renderProps()}
+  else{prefs.pendingText=s;toast('置きたい場所をクリックしてください：'+s)}return}
+ if(b.id==='pDel'&&sel)remove(sel);
+ if(b.id==='pDup'&&sel)dup();
+ if(b.id==='pCopy'&&sel){copySel(false);try{navigator.clipboard.writeText(clip.plain).catch(()=>{})}catch(err){}}
+ if(b.id==='pPaste')pasteItem();
+ if(b.id==='pEdit'&&sel)startEdit(sel,false);
+ if(b.id==='pPick')$('#imgIn').click();
+});
+props.addEventListener('mousedown',e=>{if(e.target.closest('[data-ins]')&&editing)e.preventDefault()});
+function dup(){if(!sel)return;change(nameOf(sel)+'を複製');const o=strip(sel);o.id=uid++;o.x+=6;o.y+=6;items.push(o);render(o);select(o)}
+
+/* ---------- copy / cut / paste ---------- */
+let clip=null,ptr=null,pasted=false;
+const PLAIN={check:'✓',cross:'✕',circle:'〇'};
+const plainOf=it=>it.type==='text'||it.type==='stamp'?it.text:(PLAIN[it.type]||'');
+function copySel(cut){
+ if(!sel)return false;
+ clip={item:strip(sel),plain:plainOf(sel),at:ptr&&{...ptr},n:0};
+ if(cut)remove(sel,false,'を切り取り');
+ toast(cut?'切り取りました。Ctrl+V で貼り付けできます':'コピーしました。貼り付けたい場所にマウスを合わせて Ctrl+V',2500);
+ renderProps();return true;
+}
+// where to paste: the pointer if it moved since copying, otherwise a little below-right of the original
+function visibleSpot(){
+ const v=view.getBoundingClientRect();
+ for(let i=0;i<P.length;i++){const r=P[i].el.getBoundingClientRect();if(r.bottom>v.top+40&&r.top<v.bottom-40){
+  const top=Math.max(r.top,v.top),bot=Math.min(r.bottom,v.bottom);return{pi:i,x:P[i].vp1.width/2,y:((top+bot)/2-r.top)/zoom}}}
+ return{pi:0,x:100,y:100};
+}
+function pointerSpot(){return ptr&&Date.now()-ptr.t<60000?ptr:null}
+async function pasteItem(){
+ if(!clip)return;commitEdit();
+ const o={...clip.item,id:uid++},p=pointerSpot(),a=clip.at;
+ const moved=p&&(!a||p.pi!==a.pi||Math.hypot(p.x-a.x,p.y-a.y)>8);
+ change(nameOf(o)+'を貼り付け');
+ const base=clip.last||clip.item;
+ if(moved){o.page=p.pi;o.x=p.x-o.w/2;o.y=p.y-o.h/2;clip.at={...p}}
+ else{o.page=base.page;o.x=base.x+8;o.y=base.y+8}
+ if(o.page>=P.length)o.page=P.length-1;
+ items.push(o);render(o);select(o);
+ if(moved)await snapInto(o,true);
+ clip.last={page:o.page,x:o.x,y:o.y};
+ renderProps();
+}
+async function pasteExternal(text,file){
+ commitEdit();const p=pointerSpot()||visibleSpot(),prev=tool;
+ if(file){loadImg(file,async id=>{pendingImg=id;tool='image';await create(p.pi,p.x,p.y);tool=prev;if(prev!=='image')setTool(prev)});return}
+ tool='text';await create(p.pi,p.x,p.y);tool=prev;
+ if(editing){editing.ta.value=text.replace(/\r\n?/g,'\n').replace(/\n+$/,'');editing.ta.oninput();commitEdit()}
+}
+document.addEventListener('copy',e=>{
+ if(e.target.matches&&e.target.matches('input,textarea'))return;
+ if(!sel)return;copySel(false);e.preventDefault();try{e.clipboardData.setData('text/plain',clip.plain)}catch(err){}
+});
+document.addEventListener('cut',e=>{
+ if(e.target.matches&&e.target.matches('input,textarea'))return;
+ if(!sel)return;const pl=plainOf(sel);copySel(true);e.preventDefault();try{e.clipboardData.setData('text/plain',pl)}catch(err){}
+});
+document.addEventListener('paste',e=>{
+ if(e.target.matches&&e.target.matches('input,textarea'))return;
+ if(!P.length)return;pasted=true;e.preventDefault();
+ const cd=e.clipboardData,text=cd?cd.getData('text/plain'):'',file=cd&&[...cd.files].find(f=>/^image\//.test(f.type));
+ if(clip&&!file&&(text===clip.plain||!text))return pasteItem();
+ if(file)return pasteExternal('',file);
+ if(text.trim())return pasteExternal(text);
+});
+pagesEl.addEventListener('pointermove',e=>{const ov=e.target.closest('.ov');if(!ov)return;const r=ov.getBoundingClientRect();ptr={pi:+ov.parentNode.dataset.p,x:(e.clientX-r.left)/zoom,y:(e.clientY-r.top)/zoom,t:Date.now()}});
+pagesEl.addEventListener('pointerleave',()=>{ptr=null});
+
+/* ---------- pointer interaction ---------- */
+let drag=null;
+pagesEl.addEventListener('pointerdown',async e=>{
+ if(e.button>0)return;
+ if(e.target.classList.contains('ed'))return;
+ const ov=e.target.closest('.ov');if(!ov)return;
+ const pi=+ov.parentNode.dataset.p,r=ov.getBoundingClientRect(),x=(e.clientX-r.left)/zoom,y=(e.clientY-r.top)/zoom;
+ const itEl=e.target.closest('.it');
+ if(itEl){
+  commitEdit();const it=items.find(i=>i.id===+itEl.dataset.id);select(it);
+  const resize=e.target.classList.contains('h');
+  drag={it,resize,sx:e.clientX,sy:e.clientY,o:{x:it.x,y:it.y,w:it.w,h:it.h,fs:it.fs,comb:it.comb},moved:false,id:e.pointerId};
+  itEl.setPointerCapture(e.pointerId);e.preventDefault();return;
+ }
+ if(editing){commitEdit();return}
+ if(tool==='select'){select(null);return}
+ e.preventDefault();hidePv();drag={draw:true,pi,x0:x,y0:y,sx:e.clientX,sy:e.clientY,moved:false,id:e.pointerId};ov.setPointerCapture(e.pointerId);
+
+});
+function guides(it){
+ const out={x:null,y:null},thr=6/zoom,p=P[it.page];
+ const xs=[0,p.vp1.width/2,p.vp1.width],ys=[0,p.vp1.height/2,p.vp1.height];
+ for(const o of items)if(o!==it&&o.page===it.page){xs.push(o.x,o.x+o.w/2,o.x+o.w);ys.push(o.y,o.y+o.h/2,o.y+o.h)}
+ const mine=v=>[v,0,v/2];
+ let bx=thr,by=thr;
+ [[0,it.x],[1,it.x+it.w/2],[2,it.x+it.w]].forEach(([k,v])=>{for(const t of xs){const d=Math.abs(t-v);if(d<bx){bx=d;out.x={t,dx:t-v}}}});
+ [[0,it.y],[1,it.y+it.h/2],[2,it.y+it.h]].forEach(([k,v])=>{for(const t of ys){const d=Math.abs(t-v);if(d<by){by=d;out.y={t,dy:t-v}}}});
+ return out;
+}
+function showGuides(pi,g){
+ document.querySelectorAll('.gd').forEach(x=>x.remove());if(!g)return;const ov=P[pi].ov;
+ if(g.x){const d=document.createElement('div');d.className='gd';Object.assign(d.style,{left:g.x.t*zoom+'px',top:0,bottom:0,width:'1px'});ov.appendChild(d)}
+ if(g.y){const d=document.createElement('div');d.className='gd';Object.assign(d.style,{top:g.y.t*zoom+'px',left:0,right:0,height:'1px'});ov.appendChild(d)}
+}
+pagesEl.addEventListener('pointermove',e=>{
+ if(!drag||e.pointerId!==drag.id)return;
+ const dx=(e.clientX-drag.sx)/zoom,dy=(e.clientY-drag.sy)/zoom;
+ if(!drag.moved&&Math.hypot(dx,dy)*zoom<3)return;
+ if(!drag.moved){drag.moved=true;if(!drag.draw)change(nameOf(drag.it)+(drag.resize?'のサイズを変更':'を移動'))}
+ if(drag.draw){
+  const pi=drag.pi,ov=P[pi].ov,r=ov.getBoundingClientRect(),x=(e.clientX-r.left)/zoom,y=(e.clientY-r.top)/zoom;
+  if(!drag.band){drag.band=document.createElement('div');drag.band.className='pv band';ov.appendChild(drag.band)}
+  const b=drag.r={x:Math.min(x,drag.x0),y:Math.min(y,drag.y0),w:Math.abs(x-drag.x0),h:Math.abs(y-drag.y0)};
+  Object.assign(drag.band.style,{left:b.x*zoom+'px',top:b.y*zoom+'px',width:b.w*zoom+'px',height:b.h*zoom+'px'});return}
+ const it=drag.it,o=drag.o;
+ if(drag.resize){
+  const keep=it.type!=='circle'&&it.type!=='white';
+  let w=Math.max(3,o.w+dx),h=Math.max(3,o.h+dy);
+  if(keep){const k=Math.max(w/o.w,h/o.h);w=o.w*k;h=o.h*k}
+  if(it.type==='text'){const k=w/o.w;it.fs=Math.max(3,o.fs*k);if(o.comb)it.comb=o.comb*k;measureText(it)}else{it.w=w;it.h=h}
+  render(it);
+ }else{
+  it.x=o.x+dx;it.y=o.y+dy;
+  if(prefs.snap&&!e.altKey){const g=guides(it);if(g.x)it.x+=g.x.dx;if(g.y)it.y+=g.y.dy;showGuides(it.page,g)}
+  place(it);
+ }
+});
+async function endDrag(e){
+ if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;showGuides(0,null);
+ if(d.draw){
+  if(d.band)d.band.remove();
+  if(e.type==='pointercancel')return;
+  const f=d.moved&&d.r&&d.r.w>=3&&d.r.h>=3?d.r:null;
+  await create(d.pi,f?f.x+f.w/2:d.x0,f?f.y+f.h/2:d.y0,f);
+  if(prefs.pendingText&&tool==='text'&&editing){editing.ta.value=prefs.pendingText;delete prefs.pendingText;editing.ta.oninput()}
+  return;
+ }
+ if(!d.moved){if(d.it.type==='text'&&d.it===sel&&e.detail>=2)startEdit(d.it,false);renderProps();return}
+ const it=d.it;
+ if(!d.resize&&!e.altKey)await snapInto(it,false);
+ renderProps();
+}
+// center an item in the box under it (after a drag or a paste); on paste a check/stamp also shrinks to fit a smaller box
+async function snapInto(it,fit){
+ if(!prefs.autofit||!['check','cross','stamp','text'].includes(it.type))return;
+ const a=await analysis(it.page),c=cellAt(a,it.x+it.w/2,it.y+it.h/2);if(!c||c.w>=120||c.h>=120)return;
+ if(fit&&(it.type==='check'||it.type==='cross')&&c.w<45&&c.h<45){const s=Math.min(c.w,c.h)*.82;it.w=it.h=s}
+ if(fit&&it.type==='stamp'&&(it.w>c.w*.95||it.h>c.h*.95)){const k=Math.min(c.w*.88/it.w,c.h*.88/it.h);it.w*=k;it.h*=k}
+ if(c.w<it.w*.8||c.h<it.h*.8)return;
+ if(it.type==='text'){if(c.h<it.h*2.5)it.y=c.y+(c.h-it.h)/2}
+ else{it.x=c.x+(c.w-it.w)/2;it.y=c.y+(c.h-it.h)/2}
+ flashFit(it.page,c);render(it);
+}
+pagesEl.addEventListener('pointerup',endDrag);
+pagesEl.addEventListener('pointercancel',endDrag);
+pagesEl.addEventListener('dblclick',e=>{const el=e.target.closest('.it');if(!el)return;const it=items.find(i=>i.id===+el.dataset.id);if(it&&it.type==='text')startEdit(it,false)});
+
+document.addEventListener('keydown',e=>{
+ const tg=e.target,typing=tg.matches&&tg.matches('input,textarea,select');
+ const mod=e.ctrlKey||e.metaKey;
+ if(mod&&e.key.toLowerCase()==='z'&&!typing){e.preventDefault();e.shiftKey?redo():undo();return}
+ if(mod&&e.key.toLowerCase()==='y'&&!typing){e.preventDefault();redo();return}
+ if(typing)return;
+ if(mod&&e.key.toLowerCase()==='d'){e.preventDefault();dup();return}
+ if(mod&&e.key.toLowerCase()==='c'&&sel&&!getSelection().toString()){const it=sel;setTimeout(()=>{if(!clip||clip.item.id!==it.id){sel=it;copySel(false)}},50);return}
+ if(mod&&e.key.toLowerCase()==='x'&&sel){const it=sel;setTimeout(()=>{if(items.includes(it)){sel=it;copySel(true)}},50);return}
+ if(mod&&e.key.toLowerCase()==='v'){pasted=false;setTimeout(()=>{if(!pasted&&clip)pasteItem()},120);return}
+ if(mod)return;
+ if(sel&&(e.key==='Delete'||e.key==='Backspace')){e.preventDefault();remove(sel);return}
+ if(sel&&e.key.startsWith('Arrow')){
+  e.preventDefault();const s=e.shiftKey?5:.5;if(!e.repeat)change(nameOf(sel)+'の位置を調整');
+  if(e.key==='ArrowLeft')sel.x-=s;if(e.key==='ArrowRight')sel.x+=s;if(e.key==='ArrowUp')sel.y-=s;if(e.key==='ArrowDown')sel.y+=s;
+  place(sel);clearTimeout(kT);kT=setTimeout(renderProps,250);return}
+ if(e.key==='Escape'){if(!$('#hp').hidden){$('#hp').hidden=true;return}if(sel)select(null);else setTool('select');return}
+ if(sel&&e.key==='Enter'&&sel.type==='text'){e.preventDefault();startEdit(sel,false);return}
+ const t=TOOLS.find(x=>x[2].toLowerCase()===e.key.toLowerCase());if(t)setTool(t[0]);
+});
+let kT;
+
+/* ---------- images ---------- */
+$('#imgIn').onchange=e=>{
+ const f=e.target.files[0];e.target.value='';if(!f){if(tool==='image'&&!pendingImg)setTool('select');return}
+ loadImg(f,id=>{pendingImg=id;if(tool!=='image')setTool('image');hint('画像を置きたい場所（枠）をクリックしてください')});
+};
+function loadImg(f,done){
+ const r=new FileReader();r.onload=()=>{
+  const im=new Image();im.onload=()=>{
+   const c=document.createElement('canvas'),k=Math.min(1,1600/Math.max(im.width,im.height));c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+   const x=c.getContext('2d');x.drawImage(im,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height),p=d.data;
+   for(let i=0;i<p.length;i+=4){const l=p[i]*.3+p[i+1]*.59+p[i+2]*.11;if(l>235)p[i+3]=0;else if(l>205)p[i+3]=Math.min(p[i+3],Math.round((235-l)/30*255))}
+   x.putImageData(d,0,0);const url=c.toDataURL('image/png'),id='i'+uid++,el=new Image();el.src=url;
+   el.onload=()=>{imgs[id]={url,el};done(id)};
+  };im.src=r.result};
+ r.readAsDataURL(f);
+}
+
+/* ---------- open / drop ---------- */
+$('#fileIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)openPdf(new Uint8Array(await f.arrayBuffer()),f.name)};
+$('#openL').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#fileIn').click()}};
+let dc=0;
+addEventListener('dragenter',e=>{e.preventDefault();dc++;$('#drop').classList.add('on')});
+addEventListener('dragleave',e=>{if(--dc<=0){dc=0;$('#drop').classList.remove('on')}});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',async e=>{e.preventDefault();dc=0;$('#drop').classList.remove('on');
+ const f=[...e.dataTransfer.files][0];if(!f)return;
+ if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name))openPdf(new Uint8Array(await f.arrayBuffer()),f.name);
+ else if(/^image\//.test(f.type)){const dt=new DataTransfer();dt.items.add(f);$('#imgIn').files=dt.files;$('#imgIn').onchange({target:$('#imgIn')})}
+});
+
+/* ---------- local history (IndexedDB, this browser only) ---------- */
+let docId=null,bytesSaved=false,lastSaved='[]',thumb='',saveT=null;
+if(prefs.keep===undefined)prefs.keep=true;
+function hashDoc(b,name){let h=2166136261;const st=Math.max(1,Math.floor(b.length/200000));for(let i=0;i<b.length;i+=st){h^=b[i];h=Math.imul(h,16777619)}return name+'|'+b.length+'|'+(h>>>0).toString(36)}
+const DB={
+ open(){return this.p||(this.p=new Promise((res,rej)=>{const r=indexedDB.open('pdfkinyu',1);r.onupgradeneeded=()=>{r.result.createObjectStore('docs',{keyPath:'id'});r.result.createObjectStore('files')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
+ async run(store,mode,fn){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction(store,mode),r=fn(t.objectStore(store));t.oncomplete=()=>res(r&&r.result);t.onerror=t.onabort=()=>rej(t.error)})},
+ get:(id)=>DB.run('docs','readonly',s=>s.get(id)),
+ all:()=>DB.run('docs','readonly',s=>s.getAll()),
+ put:(o)=>DB.run('docs','readwrite',s=>s.put(o)),
+ file:(id)=>DB.run('files','readonly',s=>s.get(id)),
+ putFile:(id,b)=>DB.run('files','readwrite',s=>s.put(b,id)),
+ async del(id){await DB.run('docs','readwrite',s=>s.delete(id));await DB.run('files','readwrite',s=>s.delete(id))},
+ async clear(){await DB.run('docs','readwrite',s=>s.clear());await DB.run('files','readwrite',s=>s.clear())}
+};
+function makeThumb(){
+ thumb='';const p=P[0];if(!p)return;const vp=p.page.getViewport({scale:120/p.vp1.width}),c=document.createElement('canvas');
+ c.width=Math.round(vp.width);c.height=Math.round(vp.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+ p.page.render({canvasContext:x,viewport:vp}).promise.then(()=>{thumb=c.toDataURL('image/jpeg',.7)}).catch(()=>{});
+}
+function dirty(){clearTimeout(saveT);saveT=setTimeout(saveNow,1200);if(!$('#hp').hidden&&hpTab==='ops')renderHist()}
+async function saveNow(){
+ clearTimeout(saveT);if(!docId||!prefs.keep||!pdfBytes)return;
+ const data=JSON.stringify(items.map(strip));if(data===lastSaved)return;
+ try{
+  const used={};for(const it of items)if(it.type==='image'&&imgs[it.img])used[it.img]=imgs[it.img].url;
+  if(!bytesSaved){await DB.putFile(docId,pdfBytes);bytesSaved=true}
+  await DB.put({id:docId,name:fileName,items:data,imgs:used,count:items.length,pages:P.length,updated:Date.now(),thumb});
+  lastSaved=data;
+  const all=await DB.all();if(all.length>20){all.sort((a,b)=>a.updated-b.updated);for(const o of all.slice(0,all.length-20))await DB.del(o.id)}
+ }catch(e){console.warn('history save failed',e)}
+}
+async function offerRestore(force){
+ let rec;try{rec=await DB.get(docId)}catch(e){return}
+ if(!rec)return;bytesSaved=true;
+ if(!rec.count){lastSaved=rec.items;return}
+ const go=force||await ask('前回の記入が残っています',`「${rec.name}」には ${fmtTime(rec.updated)} に保存した記入が ${rec.count} 件あります。`,[['restore','前回の続きから記入する',1],['new','新しく記入する（前回の記入は消えます）']])==='restore';
+ if(!go)return;
+ for(const [id,url] of Object.entries(rec.imgs||{})){if(!imgs[id]){const el=new Image();el.src=url;imgs[id]={url,el};await new Promise(r=>{el.onload=el.onerror=r})}}
+ items=JSON.parse(rec.items).filter(i=>i.page<P.length);lastSaved=rec.items;
+ uid=Math.max(uid,...items.map(i=>(+String(i.id).replace(/\D/g,''))||0),...Object.keys(rec.imgs||{}).map(k=>+k.slice(1)||0))+1;
+ renderAll();toast(`前回の記入 ${items.length} 件を復元しました`);
+}
+async function openRecent(id){
+ try{const b=await DB.file(id),rec=await DB.get(id);if(!b||!rec){toast('この書類は見つかりませんでした');return}
+  $('#hp').hidden=true;await openPdf(new Uint8Array(b),rec.name,{restore:true})}catch(e){toast('開けませんでした：'+(e.message||e))}
+}
+function fmtTime(t){const d=new Date(t),n=new Date(),hm=`${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
+ return d.toDateString()===n.toDateString()?'今日 '+hm:`${d.getMonth()+1}/${d.getDate()} ${hm}`}
+async function recentHTML(){
+ let all=[];try{all=await DB.all()}catch(e){return'<p class="empty">このブラウザでは履歴を保存できません。</p>'}
+ all.sort((a,b)=>b.updated-a.updated);
+ if(!all.length)return`<p class="empty">${prefs.keep?'まだありません。記入した書類は自動でここに残ります。':'保存はオフになっています。'}</p>`;
+ return'<div class="rc">'+all.map(r=>`<div class="rd">${r.thumb?`<img src="${esc(r.thumb)}" alt="">`:'<span class="th"></span>'}<div><b>${esc(r.name)}</b><small>記入 ${r.count} 件・${r.pages} ページ・${fmtTime(r.updated)}</small></div><div class="acts"><button class="ab" data-open="${esc(r.id)}">開く</button><button class="ab del" data-del="${esc(r.id)}" aria-label="${esc(r.name)}を削除">削除</button></div></div>`).join('')+'</div>';
+}
+async function renderHome(){$('#homeRecent').innerHTML=await recentHTML()}
+/* dialog (alert/confirm are blocked in the viewer) */
+function ask(title,msg,btns){
+ const d=$('#dlg');
+ d.innerHTML=`<h2>${esc(title)}</h2><p>${esc(msg)}</p><div class="acts">${btns.map(([v,l,pri])=>`<button class="ab${pri?' pri':''}" value="${v}">${esc(l)}</button>`).join('')}<button class="ab" value="">キャンセル</button></div>`;
+ return new Promise(res=>{d.onclick=e=>{const b=e.target.closest('button');if(b){d.close();res(b.value)}else if(e.target===d){d.close();res('')}};d.oncancel=()=>res('');d.showModal();d.querySelector('button').focus()});
+}
+/* home */
+async function goHome(){
+ commitEdit();await saveNow();
+ pdf=null;pdfBytes=null;docId=null;P=[];items=[];sel=null;hist=[];fut=[];
+ pagesEl.innerHTML='';$('#dlBtn').disabled=true;$('#load').style.display='none';
+ $('#home').hidden=false;hintEl.style.display='none';renderProps();renderHome();
+}
+$('#homeBtn').onclick=async()=>{
+ if(!pdf){renderHome();return}
+ if(!items.length){goHome();return}
+ const v=await ask('ホーム',`「${fileName}」に記入が ${items.length} 件あります。`,[
+  ['clear','記入をすべて消して、この書類を最初から',1],
+  ['home',prefs.keep&&docId?'書類を閉じてホームへ（記入は「最近の書類」に残ります）':'書類を閉じてホームへ（記入は消えます）']]);
+ if(v==='clear'){change('すべて消去');items=[];sel=null;renderAll();toast('記入をすべて消しました。Ctrl+Z か「履歴」で元に戻せます',4000)}
+ if(v==='home')goHome();
+};
+$('#sampleBtn').onclick=async()=>{const b=await samplePdf();openPdf(b,'サンプル申込書.pdf',{sample:true})};
+/* history panel */
+let hpTab='ops';
+async function renderHist(){
+ const body=$('#hpBody');
+ document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===hpTab));
+ if(hpTab==='ops'){
+  if(!pdf){body.innerHTML='<p class="empty">書類を開くと、ここに操作の履歴が出ます。</p>';return}
+  const rows=[{label:`「${fileName}」を開いた`,t:null},...hist,...fut.slice().reverse()];
+  body.innerHTML='<p class="empty" style="padding-top:0">行を押すと、その操作のあとの状態に戻ります（あとからやり直しもできます）。</p>'+rows.map((r,i)=>`<button class="op${i===hist.length?' cur':''}${i>hist.length?' fut':''}" data-go="${i}"><small>${r.t?fmtTime(r.t).replace('今日 ',''):'開始'}</small><span>${esc(r.label)}</span></button>`).join('');
+  const cur=body.querySelector('.cur');if(cur)cur.scrollIntoView({block:'nearest'});
+ }else{
+  body.innerHTML=(await recentHTML())+`<div class="set"><label><input type="checkbox" id="keepC"${prefs.keep?' checked':''}><span>この端末のブラウザに書類と記入内容を保存する（最大20件。ほかの人やサーバーには送られません）</span></label>
+   <div class="acts" style="margin-top:12px"><button class="ab del" id="clearAll">保存した履歴をすべて削除</button></div></div>`;
+ }
+}
+$('#histBtn').onclick=()=>{const h=$('#hp');h.hidden=!h.hidden;if(!h.hidden)renderHist()};
+$('#hpX').onclick=()=>{$('#hp').hidden=true};
+$('#hp').addEventListener('click',async e=>{
+ const t=e.target.closest('[data-tab]');if(t){hpTab=t.dataset.tab;renderHist();return}
+ const g=e.target.closest('[data-go]');if(g){const n=+g.dataset.go;commitEdit();while(hist.length>n)undo();while(hist.length<n&&fut.length)redo();renderHist();return}
+ if(e.target.id==='clearAll'){if(await ask('履歴をすべて削除','この端末に保存した書類と記入内容をすべて削除します。元には戻せません。',[['yes','すべて削除する',1]])==='yes'){await DB.clear().catch(()=>{});bytesSaved=false;lastSaved='';renderHist();renderHome();toast('削除しました')}}
+});
+$('#hp').addEventListener('change',e=>{if(e.target.id==='keepC'){prefs.keep=e.target.checked;savePrefs();if(prefs.keep){lastSaved='';saveNow()}}});
+document.addEventListener('click',async e=>{
+ const o=e.target.closest('[data-open]');if(o){openRecent(o.dataset.open);return}
+ const d=e.target.closest('[data-del]');if(d){if(await ask('書類を削除','この書類と記入内容を、この端末の履歴から削除します。',[['yes','削除する',1]])==='yes'){await DB.del(d.dataset.del).catch(()=>{});if(d.dataset.del===docId){bytesSaved=false;lastSaved=''}renderHist();renderHome()}}
+});
+addEventListener('pagehide',()=>{saveNow()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
+
+/* ---------- export ---------- */
+async function buildPdf(){
+ commitEdit();
+ const doc=await PDFLib.PDFDocument.load(pdfBytes.slice(),{ignoreEncryption:true});
+ const pages=doc.getPages(),S=300/72;
+ for(const it of items){
+  if(it.type==='stamp'){for(const [f,t] of sealFontSpecs(it))try{await document.fonts.load(f,t)}catch(e){}}
+  else if(it.type==='text'){try{await document.fonts.load(`400 20px "${it.font}"`,it.text||'あ')}catch(e){}}
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.ceil(it.w*S));c.height=Math.max(1,Math.ceil(it.h*S));
+  paint(c.getContext('2d'),it,S);
+  const buf=await new Promise(r=>c.toBlob(b=>b.arrayBuffer().then(r),'image/png'));
+  const img=await doc.embedPng(buf),p=P[it.page];
+  const [px,py]=p.vp1.convertToPdfPoint(it.x,it.y+it.h);
+  pages[it.page].drawImage(img,{x:px,y:py,width:it.w,height:it.h,rotate:PDFLib.degrees(p.rot||0),...(it.type==='stamp'?{blendMode:PDFLib.BlendMode.Multiply}:{})});
+ }
+ return await doc.save();
+}
+$('#dlBtn').onclick=async()=>{
+ const b=$('#dlBtn');if(!pdfBytes)return;b.disabled=true;b.textContent='作成中…';
+ try{
+  const out=await buildPdf(),name=fileName.replace(/\.pdf$/i,'')+'_記入済み.pdf',blob=new Blob([out],{type:'application/pdf'});
+  if(window.claude&&window.claude.use){
+   const dl=await window.claude.use('downloads');
+   if(!dl){toast('この画面では保存できません。claude.ai でこのページを開いてください。',6000)}
+   else{try{await dl.save({filename:name,data:blob});toast('保存しました：'+name)}catch(err){if(err&&err.code!=='declined')toast('保存できませんでした（'+(err.code||err)+'）')}}
+  }else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('保存しました：'+name)}
+ }catch(err){console.error(err);toast('PDFの作成に失敗しました：'+(err.message||err),6000)}
+ b.disabled=false;b.textContent='保存（PDF）';
+};
+window.__app={paint,stampSize,DB,goHome,saveNow,get hist(){return hist},lineBelow,get clip(){return clip},get items(){return items},buildPdf,get P(){return P},create,analysis,cellAt,glyphAt,setTool,openPdf};
+
+/* ---------- sample form ---------- */
+async function samplePdf(){
+ try{await Promise.race([Promise.all([document.fonts.load('20px "Noto Sans JP"','申込書氏名フリガナ生年月日性別男女住所郵便番号電話希望区分新規変更解約署名印年月日記入例の書類'),document.fonts.load('700 20px "Noto Sans JP"','会員登録申込書')]),new Promise(r=>setTimeout(r,4000))])}catch(e){}
+ const W=595,H=842,S=3,c=document.createElement('canvas');c.width=W*S;c.height=H*S;const x=c.getContext('2d');x.scale(S,S);
+ x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#111';x.strokeStyle='#111';x.textBaseline='middle';
+ const F=(s,b)=>x.font=`${b?700:400} ${s}px "Noto Sans JP",sans-serif`;
+ F(20,1);x.textAlign='center';x.fillText('会員登録申込書',W/2,70);x.textAlign='left';
+ F(9.5);x.fillText('記入日',395,108);[['年',470],['月',505],['日',540]].forEach(([t,X])=>x.fillText(t,X,108));
+ x.beginPath();x.moveTo(425,116);x.lineTo(550,116);x.lineWidth=.6;x.stroke();
+ const L=60,R=535,lab=140;let y=130;x.lineWidth=.8;
+ const row=(h,label,fn)=>{x.strokeRect(L,y,R-L,h);x.beginPath();x.moveTo(lab,y);x.lineTo(lab,y+h);x.stroke();x.fillStyle='#f1f1f1';x.fillRect(L+.5,y+.5,lab-L-1,h-1);x.fillStyle='#111';F(10);x.fillText(label,L+8,y+h/2);fn&&fn(y,h);y+=h};
+ row(22,'フリガナ');row(36,'氏名');
+ row(30,'生年月日',(y,h)=>{F(10);x.fillText('昭和 ・ 平成 ・ 令和',150,y+h/2);[['年',330],['月',390],['日',450]].forEach(([t,X])=>x.fillText(t,X,y+h/2))});
+ row(30,'性別',(y,h)=>{F(11);x.fillText('男　 ・ 　女',165,y+h/2)});
+ row(30,'郵便番号',(y,h)=>{F(10);x.fillText('〒',148,y+h/2);for(let i=0;i<7;i++){const X=162+i*20+(i>2?14:0);x.strokeRect(X,y+6,18,18)}x.fillText('－',225+5,y+h/2)});
+ row(50,'住所');row(30,'電話番号');
+ row(34,'希望区分',(y,h)=>{F(10.5);[['新規',150],['変更',230],['解約',310]].forEach(([t,X])=>{x.lineWidth=.8;x.strokeRect(X,y+h/2-6,12,12);x.fillText(t,X+17,y+h/2)})});
+ y+=26;F(10);x.fillText('上記の内容に相違ありません。',L,y);y+=20;
+ x.strokeRect(300,y,R-300,50);x.beginPath();x.moveTo(355,y);x.lineTo(355,y+50);x.moveTo(475,y);x.lineTo(475,y+50);x.stroke();
+ x.fillStyle='#f1f1f1';x.fillRect(300.5,y+.5,54,49);x.fillStyle='#111';x.fillText('署名',313,y+25);
+ F(9);x.fillStyle='#999';x.textAlign='center';x.fillText('印',505,y+25);x.textAlign='left';x.fillStyle='#111';
+ F(8);x.fillStyle='#777';x.fillText('※ このアプリの動作を試すためのサンプル書類です',L,H-40);
+ const png=await new Promise(r=>c.toBlob(b=>b.arrayBuffer().then(r),'image/png'));
+ const d=await PDFLib.PDFDocument.create(),pg=d.addPage([W,H]),im=await d.embedPng(png);pg.drawImage(im,{x:0,y:0,width:W,height:H});
+ return new Uint8Array(await d.save());
+}
+buildBar();setTool('text');
+(async()=>{
+ let n=0;try{n=(await DB.all()).length}catch(e){}
+ if(n){$('#load').style.display='none';$('#home').hidden=false;renderHome();return}
+ samplePdf().then(b=>openPdf(b,'サンプル申込書.pdf',{sample:true})).catch(e=>{console.error(e);goHome()});
+})();
+}
+</script>
+</body>
+</html>
